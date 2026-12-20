@@ -1,0 +1,243 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Base user profile with RBAC role and verification status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["patient", "doctor", "pharmacist", "admin", "unassigned"] },
+        "status": { "type": "string", "enum": ["active", "pending", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "status", "createdAt"]
+    },
+    "PatientProfile": {
+      "title": "PatientProfile",
+      "description": "Global patient profile capturing medical data.",
+      "type": "object",
+      "properties": {
+        "age": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "gender": { "type": "string", "enum": ["Male", "Female", "Other", "Prefer not to say"] },
+        "medicalConditions": { "type": "array", "items": { "type": "string" } },
+        "knownAllergies": { "type": "array", "items": { "type": "string" } },
+        "currentMedications": { "type": "array", "items": { "type": "string" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "DoctorProfile": {
+      "title": "DoctorProfile",
+      "description": "Doctor CRM profile.",
+      "type": "object",
+      "properties": {
+        "specialization": { "type": "string" },
+        "licenseNumber": { "type": "string" },
+        "hospitalAffiliation": { "type": "string" },
+        "verificationDocUrl": { "type": "string" },
+        "verified": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "PharmacyProfile": {
+      "title": "PharmacyProfile",
+      "description": "Pharmacist CRM profile.",
+      "type": "object",
+      "properties": {
+        "pharmacyName": { "type": "string" },
+        "licenseNumber": { "type": "string" },
+        "address": { "type": "string" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          }
+        },
+        "verificationDocUrl": { "type": "string" },
+        "verified": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Prescription": {
+      "title": "Prescription",
+      "description": "Digital prescription sent to patient and pharmacy.",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "doctorId": { "type": "string" },
+        "pharmacyId": { "type": "string" },
+        "medications": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "drugName": { "type": "string" },
+              "dosage": { "type": "string" },
+              "frequency": { "type": "string" },
+              "durationDays": { "type": "number" },
+              "allowGenericSubstitution": { "type": "boolean" }
+            }
+          }
+        },
+        "status": { "type": "string", "enum": ["pending", "fulfilled", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "doctorId", "medications", "status", "createdAt"]
+    },
+    "Inventory": {
+      "title": "Inventory",
+      "description": "Pharmacy stock and batch data.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "genericName": { "type": "string" },
+        "stock": { "type": "number" },
+        "minStock": { "type": "number" },
+        "expiryDate": { "type": "string" },
+        "batchNumber": { "type": "string" },
+        "price": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "genericName", "stock", "expiryDate", "batchNumber", "price"]
+    },
+    "Consultation": {
+      "title": "Consultation",
+      "description": "Telemedicine consultation session.",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "doctorId": { "type": "string" },
+        "status": { "type": "string", "enum": ["scheduled", "active", "completed", "cancelled"] },
+        "scheduledAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "doctorId", "status", "createdAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Clinical appointment record.",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "doctorId": { "type": "string" },
+        "doctorName": { "type": "string" },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "type": { "type": "string" },
+        "status": { "type": "string", "enum": ["scheduled", "completed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "doctorId", "date", "time", "status", "createdAt"]
+    },
+    "ClinicalNote": {
+      "title": "ClinicalNote",
+      "description": "Structured clinical notes (SOAP format) added by doctors.",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "doctorId": { "type": "string" },
+        "doctorName": { "type": "string" },
+        "category": { "type": "string", "enum": ["Subjective", "Objective", "Assessment", "Plan"] },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "doctorId", "category", "content", "createdAt"]
+    },
+    "FamilyLink": {
+      "title": "FamilyLink",
+      "description": "Connects patients with caregivers for health profile sharing and missed dose alerts.",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "patientEmail": { "type": "string" },
+        "caregiverName": { "type": "string" },
+        "caregiverEmail": { "type": "string" },
+        "caregiverPhone": { "type": "string" },
+        "caregiverUid": { "type": "string" },
+        "relationship": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "pending", "paused"] },
+        "inviteCode": { "type": "string" },
+        "permissions": {
+          "type": "object",
+          "properties": {
+            "viewProfile": { "type": "boolean" },
+            "receiveAlerts": { "type": "boolean" },
+            "manageDoses": { "type": "boolean" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "caregiverEmail", "relationship", "status"]
+    },
+    "MissedDoseAlert": {
+      "title": "MissedDoseAlert",
+      "description": "Realtime notification sent to assigned caregivers when a patient misses a medication dose.",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "medicationName": { "type": "string" },
+        "dosage": { "type": "string" },
+        "timeSlot": { "type": "string" },
+        "scheduledTime": { "type": "string" },
+        "caregiverEmails": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["unread", "acknowledged", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "patientName", "medicationName", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Stores base user profiles and RBAC roles."
+    },
+    "/patients/{userId}": {
+      "schema": { "$ref": "#/entities/PatientProfile" },
+      "description": "Stores patient-specific medical data."
+    },
+    "/doctors/{userId}": {
+      "schema": { "$ref": "#/entities/DoctorProfile" },
+      "description": "Stores doctor-specific data."
+    },
+    "/pharmacies/{userId}": {
+      "schema": { "$ref": "#/entities/PharmacyProfile" },
+      "description": "Stores pharmacy-specific data."
+    },
+    "/prescriptions/{prescriptionId}": {
+      "schema": { "$ref": "#/entities/Prescription" },
+      "description": "Stores digital prescriptions."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Stores appointments."
+    },
+    "/consultations/{consultationId}": {
+      "schema": { "$ref": "#/entities/Consultation" },
+      "description": "Stores telemedicine sessions."
+    },
+    "/clinicalNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/ClinicalNote" },
+      "description": "Stores structured clinical notes for patients."
+    },
+    "/inventory/{inventoryId}": {
+      "schema": { "$ref": "#/entities/Inventory" },
+      "description": "Stores pharmacy inventory items."
+    },
+    "/familyLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/FamilyLink" },
+      "description": "Stores caregiver links and permission configurations."
+    },
+    "/missedDoseAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/MissedDoseAlert" },
+      "description": "Stores missed dose alert notifications for caregivers."
+    }
+  }
+}

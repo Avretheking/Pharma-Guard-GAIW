@@ -1,0 +1,363 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // CORE AUTHENTICATION & ROLE IDENTIFICATION HELPERS
+    // ===============================================================
+    function isSignedIn() { 
+      return request.auth != null; 
+    }
+    
+    function incoming() { 
+      return request.resource.data; 
+    }
+    
+    function existing() { 
+      return resource.data; 
+    }
+    
+    function isValidId(id) { 
+      return id is string && id.size() > 0 && id.size() <= 128; 
+    }
+
+    function isAdmin() { 
+      return isSignedIn() && (
+        request.auth.token.email == "goyalelectrocare@gmail.com" ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'unassigned') == 'admin')
+      );
+    }
+
+    function getUserRole() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'unassigned')
+        : 'unassigned';
+    }
+
+    function isDoctor() {
+      return isSignedIn() && (getUserRole() == 'doctor' || isAdmin());
+    }
+
+    function isPharmacist() {
+      return isSignedIn() && (getUserRole() == 'pharmacist' || isAdmin());
+    }
+
+    function isPatient() {
+      return isSignedIn() && (getUserRole() == 'patient' || isAdmin());
+    }
+
+    // ===============================================================
+    // FIELD-LEVEL VALIDATION BLUEPRINTS
+    // ===============================================================
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() > 0 && data.email.size() <= 256 &&
+             data.role in ['patient', 'doctor', 'pharmacist', 'admin', 'unassigned'] &&
+             data.status in ['active', 'pending', 'rejected', 'unassigned'];
+    }
+
+    function isValidDoctor(data) {
+      return (!('licenseNumber' in data) || (data.licenseNumber is string && data.licenseNumber.size() >= 2 && data.licenseNumber.size() <= 100)) &&
+             (!('specialization' in data) || (data.specialization is string && data.specialization.size() <= 200)) &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 500));
+    }
+
+    function isValidPharmacy(data) {
+      return (!('pharmacyName' in data) || (data.pharmacyName is string && data.pharmacyName.size() >= 2 && data.pharmacyName.size() <= 200)) &&
+             (!('licenseNumber' in data) || (data.licenseNumber is string && data.licenseNumber.size() >= 2 && data.licenseNumber.size() <= 100));
+    }
+
+    function isValidPatient(data) {
+      return (!('age' in data) || (data.age is number && data.age >= 0 && data.age <= 150)) &&
+             (!('weightKg' in data) || (data.weightKg is number && data.weightKg > 0 && data.weightKg <= 600)) &&
+             (!('heightCm' in data) || (data.heightCm is number && data.heightCm > 0 && data.heightCm <= 300));
+    }
+
+    function isValidPrescription(data) {
+      return data.patientId is string && data.patientId.size() > 0 && data.patientId.size() <= 128 &&
+             data.doctorId is string && data.doctorId.size() > 0 && data.doctorId.size() <= 128 &&
+             data.medications is list && data.medications.size() > 0 && data.medications.size() <= 50 &&
+             (!('status' in data) || (data.status is string && data.status in ['pending', 'processing', 'dispensed', 'cancelled', 'completed', 'active'])) &&
+             (!('claimCode' in data) || (data.claimCode is string && data.claimCode.size() <= 64));
+    }
+
+    function isValidInventory(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+             (!('stockQuantity' in data) || (data.stockQuantity is number && data.stockQuantity >= 0)) &&
+             (!('price' in data) || (data.price is number && data.price >= 0));
+    }
+
+    function isValidAppointment(data) {
+      return data.patientId is string && data.patientId.size() > 0 && data.patientId.size() <= 128 &&
+             (!('status' in data) || (data.status is string && data.status in ['upcoming', 'completed', 'cancelled', 'in-progress', 'confirmed', 'pending']));
+    }
+
+    function isValidMedicationSchedule(data) {
+      return data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+             (!('dosage' in data) || (data.dosage is string && data.dosage.size() > 0 && data.dosage.size() <= 100)) &&
+             (!('totalPills' in data) || (data.totalPills is number && data.totalPills >= 0)) &&
+             (!('remainingPills' in data) || (data.remainingPills is number && data.remainingPills >= 0));
+    }
+
+    function isValidNotification(data) {
+      return (
+               ('userId' in data && data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128) ||
+               ('recipientId' in data && data.recipientId is string && data.recipientId.size() > 0 && data.recipientId.size() <= 128)
+             ) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.message is string && data.message.size() <= 1000;
+    }
+
+    // ===============================================================
+    // USERS COLLECTION & SUBCOLLECTIONS
+    // ===============================================================
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && (request.auth.uid == userId || isAdmin()) && isValidUserProfile(incoming());
+      allow update: if isSignedIn() && (
+        isAdmin() || 
+        (request.auth.uid == userId && (
+          // Users cannot escalate their own role to admin
+          incoming().get('role', existing().get('role', 'unassigned')) != 'admin' || 
+          existing().get('role', 'unassigned') == 'admin' || 
+          request.auth.token.email == "goyalelectrocare@gmail.com"
+        ))
+      );
+      allow delete: if isAdmin();
+
+      match /reminders/{reminderId} {
+        allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      }
+
+      match /safetyChecks/{checkId} {
+        allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      }
+
+      match /{allSubcollections=**} {
+        allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      }
+    }
+
+    // ===============================================================
+    // PROFESSIONAL & CLINICAL COLLECTIONS (ROLE-RESTRICTED)
+    // ===============================================================
+    
+    // Doctors profile: patients are explicitly prohibited from writing to doctors collection
+    match /doctors/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && (
+        (request.auth.uid == userId && (getUserRole() == 'doctor' || getUserRole() == 'unassigned')) || 
+        isAdmin()
+      ) && isValidDoctor(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // Pharmacies profile: patients are explicitly prohibited from writing to pharmacies collection
+    match /pharmacies/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && (
+        (request.auth.uid == userId && (getUserRole() == 'pharmacist' || getUserRole() == 'unassigned')) || 
+        isAdmin()
+      ) && isValidPharmacy(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // Patients clinical profile: patients, assigned doctors, and admins
+    match /patients/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isDoctor() || isPharmacist() || isAdmin());
+      allow create, update: if isSignedIn() && (
+        (request.auth.uid == userId && (getUserRole() == 'patient' || getUserRole() == 'unassigned')) || 
+        isDoctor() || 
+        isAdmin()
+      ) && isValidPatient(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // Health Passports
+    match /healthPassports/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isDoctor() || isPharmacist() || isAdmin());
+      allow create, update: if isSignedIn() && (request.auth.uid == userId || isDoctor() || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // PRESCRIPTIONS & DISPENSING (DOCTORS CREATE, PHARMACISTS DISPENSE)
+    // ===============================================================
+    match /prescriptions/{prescriptionId} {
+      allow read: if isSignedIn() && (
+        isDoctor() || 
+        isPharmacist() || 
+        isAdmin() || 
+        resource.data.patientId == request.auth.uid || 
+        resource.data.doctorId == request.auth.uid
+      );
+      // Only doctors or admins can issue prescriptions (patients are blocked from issuing prescriptions)
+      allow create: if isSignedIn() && (isDoctor() || isAdmin()) && isValidPrescription(incoming());
+      // Doctors, pharmacists (updating status/claimCode), or admins can update
+      allow update: if isSignedIn() && (isDoctor() || isPharmacist() || isAdmin()) && isValidPrescription(incoming());
+      allow delete: if isAdmin() || (isDoctor() && resource.data.doctorId == request.auth.uid);
+    }
+
+    match /prescription_requests/{requestId} {
+      allow read: if isSignedIn() && (
+        isDoctor() || 
+        isPharmacist() || 
+        isAdmin() || 
+        resource.data.patientId == request.auth.uid
+      );
+      allow create: if isSignedIn() && (request.auth.uid == incoming().patientId || isPatient() || isAdmin());
+      allow update: if isSignedIn() && (isDoctor() || isAdmin() || request.auth.uid == resource.data.patientId);
+      allow delete: if isSignedIn() && (request.auth.uid == resource.data.patientId || isAdmin());
+    }
+
+    match /prescriptionQueue/{queueId} {
+      allow read: if isSignedIn() && (
+        isPharmacist() || 
+        isAdmin() || 
+        resource.data.patientId == request.auth.uid
+      );
+      allow create: if isSignedIn();
+      allow update, delete: if isPharmacist() || isAdmin();
+    }
+
+    // ===============================================================
+    // PHARMACY INVENTORY & PROCUREMENT (PHARMACISTS & ADMINS WRITE)
+    // ===============================================================
+    match /inventory/{inventoryId} {
+      allow read: if isSignedIn();
+      allow create, update: if (isPharmacist() || isAdmin()) && isValidInventory(incoming());
+      allow delete: if isPharmacist() || isAdmin();
+    }
+
+    match /procurement_orders/{orderId} {
+      allow read, create, update, delete: if isSignedIn() && (isPharmacist() || isAdmin());
+    }
+
+    // ===============================================================
+    // APPOINTMENTS & TELEMEDICINE
+    // ===============================================================
+    match /appointments/{appointmentId} {
+      allow read: if isSignedIn() && (
+        isDoctor() || 
+        isAdmin() || 
+        resource.data.patientId == request.auth.uid || 
+        resource.data.doctorId == request.auth.uid
+      );
+      allow create: if isSignedIn() && (request.auth.uid == incoming().patientId || isDoctor() || isAdmin()) && isValidAppointment(incoming());
+      allow update: if isSignedIn() && (
+        request.auth.uid == resource.data.patientId || 
+        resource.data.doctorId == request.auth.uid || 
+        isDoctor() || 
+        isAdmin()
+      );
+      allow delete: if isSignedIn() && (request.auth.uid == resource.data.patientId || isDoctor() || isAdmin());
+    }
+
+    match /consultations/{consultationId} {
+      allow read: if isSignedIn() && (
+        isDoctor() || 
+        isAdmin() || 
+        resource.data.patientId == request.auth.uid || 
+        resource.data.doctorId == request.auth.uid
+      );
+      allow create, update: if isSignedIn() && (isDoctor() || request.auth.uid == incoming().patientId || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    match /chatRooms/{roomId} {
+      allow read, write: if isSignedIn();
+      match /{allSubcollections=**} {
+        allow read, write: if isSignedIn();
+      }
+    }
+
+    match /emergency_calls/{callId} {
+      allow read: if isSignedIn() && (isDoctor() || isAdmin() || resource.data.patientId == request.auth.uid);
+      allow create: if isSignedIn();
+      allow update, delete: if isSignedIn() && (isDoctor() || isAdmin() || resource.data.patientId == request.auth.uid);
+    }
+
+    // ===============================================================
+    // CLINICAL RECORDS & DIAGNOSTICS (DOCTORS & ADMINS WRITE)
+    // ===============================================================
+    match /clinicalNotes/{noteId} {
+      allow read: if isSignedIn() && (isDoctor() || resource.data.patientId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isDoctor() || isAdmin();
+    }
+
+    match /examResults/{resultId} {
+      allow read: if isSignedIn() && (isDoctor() || resource.data.patientId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isDoctor() || isAdmin();
+    }
+
+    match /vitals/{vitalId} {
+      allow read: if isSignedIn() && (resource.data.patientId == request.auth.uid || isDoctor() || isAdmin());
+      allow create, update: if isSignedIn() && (request.auth.uid == incoming().patientId || isDoctor() || isAdmin());
+      allow delete: if isDoctor() || isAdmin();
+    }
+
+    match /labOrders/{orderId} {
+      allow read: if isSignedIn() && (request.auth.uid == resource.data.patientId || isDoctor() || isAdmin());
+      allow create: if isSignedIn() && (request.auth.uid == incoming().patientId || isDoctor() || isAdmin());
+      allow update, delete: if isSignedIn() && (request.auth.uid == resource.data.patientId || isDoctor() || isAdmin());
+    }
+
+    // ===============================================================
+    // PATIENT MEDICATION TRACKER & FAMILY CARE
+    // ===============================================================
+    match /medicationSchedules/{scheduleId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isDoctor() || isAdmin());
+      allow create: if isSignedIn() && incoming().userId == request.auth.uid && isValidMedicationSchedule(incoming());
+      allow update, delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    match /notifications/{notifId} {
+      allow read: if isSignedIn() && (
+        resource.data.get('userId', '') == request.auth.uid || 
+        resource.data.get('recipientId', '') == request.auth.uid || 
+        resource.data.get('recipientId', '') == 'admin' ||
+        isAdmin()
+      );
+      allow create: if isSignedIn();
+      allow update, delete: if isSignedIn();
+    }
+
+    match /consultation_bookings/{bookingId} {
+      allow read: if isSignedIn() && (
+        resource.data.patientId == request.auth.uid || 
+        resource.data.doctorId == request.auth.uid || 
+        isAdmin()
+      );
+      allow create, update: if isSignedIn();
+      allow delete: if isAdmin();
+    }
+
+    match /medicine_orders/{orderId} {
+      allow read: if isSignedIn() && (
+        resource.data.patientId == request.auth.uid || 
+        isPharmacist() || 
+        isAdmin()
+      );
+      allow create, update: if isSignedIn();
+      allow delete: if isAdmin();
+    }
+
+    match /familyLinks/{linkId} {
+      allow read: if isSignedIn() && (
+        resource.data.patientUid == request.auth.uid || 
+        resource.data.caregiverEmail == request.auth.token.email || 
+        isAdmin()
+      );
+      allow create: if isSignedIn() && (incoming().patientUid == request.auth.uid || isAdmin());
+      allow update, delete: if isSignedIn() && (resource.data.patientUid == request.auth.uid || isAdmin());
+    }
+
+    match /missedDoseAlerts/{alertId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update, delete: if isSignedIn() && (resource.data.patientUid == request.auth.uid || isAdmin());
+    }
+  }
+}

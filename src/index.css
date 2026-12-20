@@ -1,0 +1,167 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --surface-canvas: #f6f8f9;
+  --surface-card: #ffffff;
+  --surface-subtle: #f1f5f9;
+  --surface-border: #e2e8f0;
+  --ink-primary: #0f172a;
+  --ink-secondary: #475569;
+  --ink-muted: #64748b;
+  --accent-primary: #0d9488;
+  --accent-primary-hover: #0f766e;
+}
+
+.dark {
+  --surface-canvas: #0b1220;
+  --surface-card: #111a2c;
+  --surface-subtle: #182338;
+  --surface-border: #1e293b;
+  --ink-primary: #f1f5f9;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #94a3b8;
+  --accent-primary: #14b8a6;
+  --accent-primary-hover: #2dd4bf;
+}
+
+html {
+  scroll-behavior: smooth;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-family: var(--font-sans);
+}
+
+body {
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth GPU hint */
+.gpu-layer {
+  transform: translateZ(0);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.6);
+}
+
+/* Subtle focus-visible ring across interactive elements */
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Legacy theme utility compatibility */
+.bg-pharmasaar-navy {
+  background-color: #0b1220;
+}
+.bg-pharmasaar-card {
+  background-color: #111a2c;
+}
+.border-pharmasaar-teal {
+  border-color: rgba(20, 184, 166, 0.25);
+}
+
+/* Refined dark surface compatibility for pages not yet migrated to dark:* classes */
+.dark body {
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
+}
+
+.dark .bg-white:not(.keep-light),
+.dark .bg-white\/70,
+.dark .bg-white\/80,
+.dark .bg-white\/90 {
+  background-color: var(--surface-card);
+  border-color: var(--surface-border);
+}
+
+.dark .bg-slate-50,
+.dark .bg-slate-50\/50,
+.dark .bg-slate-50\/70,
+.dark .bg-slate-50\/80 {
+  background-color: var(--surface-subtle);
+  border-color: var(--surface-border);
+}
+
+.dark .bg-slate-100 {
+  background-color: var(--surface-canvas);
+}
+
+.dark .text-slate-900,
+.dark .text-slate-800 {
+  color: var(--ink-primary);
+}
+
+.dark .text-slate-700,
+.dark .text-slate-600 {
+  color: var(--ink-secondary);
+}
+
+.dark .text-slate-500,
+.dark .text-slate-400 {
+  color: var(--ink-muted);
+}
+
+.dark .border-slate-100,
+.dark .border-slate-200,
+.dark .border-slate-200\/50,
+.dark .border-white\/50,
+.dark .border-white\/60 {
+  border-color: var(--surface-border);
+}
+
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.dark select,
+.dark textarea {
+  background-color: var(--surface-subtle);
+  border-color: var(--surface-border);
+  color: var(--ink-primary);
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: var(--ink-muted);
+}

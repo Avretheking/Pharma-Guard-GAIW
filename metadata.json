@@ -1,0 +1,12 @@
+{
+  "name": "PHARMASAAR",
+  "description": "Integrated Drug Safety, Telemedicine, & Emergency Resource Management System",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
